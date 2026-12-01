@@ -1,0 +1,37 @@
+Стартовый экран: ожидается true, получено true; OK
+Начальная длина: ожидается true, получено true; OK
+Еда: рост и 10 очков: ожидается true, получено true; OK
+Еда не в теле: ожидается true, получено true; OK
+Обратный ход запрещён: ожидается true, получено true; OK
+Два поворота за тик запрещены: ожидается true, получено true; OK
+Пауза заморозила ввод и модель: ожидается true, получено true; OK
+Продолжение: ожидается true, получено true; OK
+Стена завершает игру: ожидается true, получено true; OK
+Самостолкновение: ожидается true, получено true; OK
+Освободившийся хвост доступен: ожидается true, получено true; OK
+Полное поле: победа без вечного поиска еды: ожидается true, получено true; OK
+Новая партия сбросила данные: ожидается true, получено true; OK
+Незавершённая партия не создаёт файл: ожидается true, получено true; OK
+Одна партия: одна строка и один звук: ожидается true, получено true; OK
+Успешная запись не скрыта: ожидается true, получено true; OK
+Системная дата и единый формат: ожидается true, получено true; OK
+Две партии: две строки: ожидается true, получено true; OK
+Ошибка файла обработана: ожидается true, получено true; OK
+Отсутствие звука не ломает сохранение: ожидается true, получено true; OK
+Всего проверок: 20
+
+Проверки реального окна JavaFX на macOS:
+Waiting screen: expected true, actual true; OK
+Audio resource loaded: expected true, actual true; OK
+Running state: expected true, actual true; OK
+Pause freezes model: expected true, actual true; OK
+Resume: expected true, actual true; OK
+One timer after repeated restarts: expected true, actual true; OK
+No results for unfinished restarts: expected true, actual true; OK
+Full finish transition: expected true, actual true; OK
+Finish not duplicated: expected true, actual true; OK
+Full finish transition: expected true, actual true; OK
+Two games add two rows: expected true, actual true; OK
+Full finish transition: expected true, actual true; OK
+UI handles file errors: expected true, actual true; OK
+UI checks: 13
