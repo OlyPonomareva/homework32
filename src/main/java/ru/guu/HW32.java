@@ -1,131 +1,313 @@
+// Классы игры входят в пакет ru.guu; пакет объединяет связанные классы под общим именем.
 package ru.guu;
-
+// Подключаем Path: объект пути к файлу.
 import java.nio.file.Path;
+// Подключаем KeyFrame: один момент действия таймера.
 import javafx.animation.KeyFrame;
+// Подключаем Timeline: таймер JavaFX, который повторяет действия.
 import javafx.animation.Timeline;
+// Подключаем Application: базовый класс графического JavaFX-приложения.
 import javafx.application.Application;
+// Подключаем Insets: отступы по краям контейнера.
 import javafx.geometry.Insets;
+// Подключаем Scene: содержимое окна JavaFX.
 import javafx.scene.Scene;
+// Подключаем Canvas: область рисования фигур.
 import javafx.scene.canvas.Canvas;
+// Подключаем GraphicsContext: инструменты рисования на Canvas.
 import javafx.scene.canvas.GraphicsContext;
+// Подключаем Button: кнопка интерфейса.
 import javafx.scene.control.Button;
+// Подключаем Label: текстовая метка интерфейса.
 import javafx.scene.control.Label;
+// Подключаем HBox: контейнер, располагающий элементы в строку.
 import javafx.scene.layout.HBox;
+// Подключаем VBox: контейнер, располагающий элементы столбцом.
 import javafx.scene.layout.VBox;
+// Подключаем AudioClip: короткий воспроизводимый звуковой клип.
 import javafx.scene.media.AudioClip;
+// Подключаем Color: цвет для рисования.
 import javafx.scene.paint.Color;
+// Подключаем Stage: само окно приложения.
 import javafx.stage.Stage;
+// Подключаем Duration: длительность, заданная в секундах или миллисекундах.
 import javafx.util.Duration;
 
+// Графическая часть змейки: окно, кнопки, клавиши, таймер, рисование и сохранение.
 public class HW32 extends Application {
+    // Создаём модель змейки; она хранит клетки, направление и счёт независимо от окна.
     final Snake game = new Snake();
+    // Создаём область рисования змейки: 20 клеток по 20 пикселей дают поле 400 × 400.
     final Canvas canvas = new Canvas(400, 400);
+    // Создаём текстовую метку для состояния игры и текущего счёта.
     final Label status = new Label("Ожидание");
+    // Отдельная метка покажет результат сохранения или причину ошибки.
     final Label message = new Label();
+    // Объект Finish не позволит сохранить одну и ту же партию несколько раз.
     final Finish finish = new Finish();
+    // Файл результатов находится в рабочей папке запуска; его путь передаём отдельному хранилищу.
     ResultStorage storage = new ResultStorage(Path.of("results.txt"));
+    // Здесь будет таймер JavaFX, который регулярно вызывает обновление игры.
     Timeline timer;
+    // Здесь будет короткий звуковой сигнал; до загрузки ссылка равна null.
     AudioClip sound;
+    // Сохраним причину, если звуковой ресурс не удастся загрузить.
     String soundError = "";
+    // Храним кнопку паузы, чтобы менять её подпись и доступность.
     Button pause;
+    // Считаем запросы звука за партию; это помогает проверить, что завершение не дублируется.
     int soundRequests;
 
+    // Пробуем загрузить короткий сигнал из ресурсов; ошибка звука не должна закрывать игру.
     void loadSound() {
+        // Пробуем выполнить действие, которое может завершиться исключением; ниже предусмотрена обработка ошибки.
         try {
+            // Ищем end.wav среди ресурсов рядом с пакетом ru.guu; абсолютный путь к компьютеру не нужен.
             var resource = getClass().getResource("end.wav");
+            // Если ресурс не найден, создаём понятную ошибку вместо обращения к null.
             if (resource == null) throw new IllegalStateException("end.wav не найден");
+            // Создаём звуковой клип по найденному адресу ресурса.
             sound = new AudioClip(resource.toExternalForm());
-        } catch (RuntimeException e) { soundError = "Звук недоступен: " + e.getMessage(); }
-    }
-
-    void newGame() {
-        timer.stop();
-        finish.reset();
-        game.start();
-        soundRequests = 0;
-        message.setText("");
-        pause.setText("Пауза");
-        pause.setDisable(false);
-        draw();
-        timer.playFromStart();
-        canvas.requestFocus();
-    }
-
-    void update() {
-        game.step();
-        draw();
-        if (game.state == Snake.State.FINISHED) end();
-    }
-
-    void end() {
-        timer.stop();
-        pause.setDisable(true);
-        String text = finish.record(storage, game.score(), game.fields(), () -> {
-            soundRequests++;
-            if (sound == null) throw new IllegalStateException(soundError);
-            sound.play(0.3);
-        });
-        if (!text.isEmpty()) message.setText(text);
-    }
-
-    void draw() {
-        GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(Color.web("#f2f2f2"));g.fillRect(0,0,400,400);
-        g.setFill(Color.DARKGREEN);
-        for (int[] cell : game.body) g.fillRect(cell[0]*20+1,cell[1]*20+1,18,18);
-        if (game.state != Snake.State.WAITING && game.body.size() < 400) {
-            g.setFill(Color.CRIMSON);g.fillOval(game.foodX*20+2,game.foodY*20+2,16,16);
+        // Перехватываем проблему загрузки или воспроизведения звука вместо аварийного закрытия.
+        }  catch (RuntimeException e) {
+            // Запоминаем проблему звука; загрузка окна при этом продолжается.
+            soundError = "Звук недоступен: " + e.getMessage();
+        // Конец обработки исключения.
         }
+    // Конец метода loadSound.
+    }
+
+    // Полностью готовим новую партию, используя прежние модель, окно и таймер.
+    void newGame() {
+        // Останавливаем прежнее движение таймера перед новой партией или после завершения.
+        timer.stop();
+        // Разрешаем сохранение следующей партии, сбросив флаг recorded.
+        finish.reset();
+        // Запускаем чистую партию в модели: сбрасываем старые очки и исходные координаты.
+        game.start();
+        // Для новой партии обнуляем число запросов звука.
+        soundRequests = 0;
+        // Убираем сообщение от предыдущей партии.
+        message.setText("");
+        // У активной игры кнопка должна предлагать переход на паузу.
+        pause.setText("Пауза");
+        // Разрешаем нажимать кнопку паузы.
+        pause.setDisable(false);
+        // Перерисовываем поле и подписи по текущему состоянию модели.
+        draw();
+        // Запускаем тот же таймер с начала; новый объект таймера не создаём.
+        timer.playFromStart();
+        // Возвращаем фокус игровому полю, чтобы управление с клавиатуры работало после кнопок.
+        canvas.requestFocus();
+    // Конец метода newGame.
+    }
+
+    // Выполняем шаг модели, обновляем изображение и проверяем завершение.
+    void update() {
+        // Выполняем один шаг змейки: модель проверит новую клетку, еду и столкновения.
+        game.step();
+        // Перерисовываем поле и подписи по текущему состоянию модели.
+        draw();
+        // Если змейка завершила партию, запускаем сохранение и звуковой сигнал.
+        if (game.state == Snake.State.FINISHED) end();
+    // Конец метода update.
+    }
+
+    // Останавливаем движение и просим Finish сохранить итог и запустить сигнал.
+    void end() {
+        // Останавливаем прежнее движение таймера перед новой партией или после завершения.
+        timer.stop();
+        // На экране ожидания или после окончания кнопка паузы недоступна.
+        pause.setDisable(true);
+        // Передаём итог хранилищу и действие звука; Finish выполнит их только при первом завершении.
+        String text = finish.record(storage, game.score(), game.fields(), () -> {
+            // Отмечаем одну попытку воспроизведения сигнала.
+            soundRequests++;
+            // Если звук не загрузился, передаём сохранённую причину в обработчик ошибки.
+            if (sound == null) throw new IllegalStateException(soundError);
+            // Проигрываем сигнал с громкостью 0,3 из диапазона 0–1.
+            sound.play(0.3);
+        // Конец действия, переданного в обработчик.
+        });
+        // Показываем непустое сообщение; повторный вызов не стирает прежний результат.
+        if (!text.isEmpty()) message.setText(text);
+    // Конец метода end.
+    }
+
+    // Рисуем текущее состояние модели и обновляем видимые подписи.
+    void draw() {
+        // Получаем инструмент рисования Canvas: через g задаём цвета и рисуем фигуры.
+        GraphicsContext g = canvas.getGraphicsContext2D();
+        // Выбираем светлый цвет фона.
+        g.setFill(Color.web("#f2f2f2"));
+        // Закрашиваем всё поле змейки перед рисованием нового кадра.
+        g.fillRect(0,0,400,400);
+        // Выбираем тёмно-зелёный цвет змейки.
+        g.setFill(Color.DARKGREEN);
+        // Каждую клетку тела переводим в пиксели и рисуем квадрат 18 × 18 с небольшим зазором.
+        for (int[] cell : game.body) g.fillRect(cell[0]*20+1,cell[1]*20+1,18,18);
+        // Показываем еду после начала игры, пока змейка не заняла все 20 × 20 клеток.
+        if (game.state != Snake.State.WAITING && game.body.size() < 400) {
+            // Выбираем красный цвет для мяча или еды змейки.
+            g.setFill(Color.CRIMSON);
+            // Переводим клетку еды в пиксели и рисуем в ней красный круг диаметром 16.
+            g.fillOval(game.foodX*20+2,game.foodY*20+2,16,16);
+        // Конец этой условной ветви.
+        }
+        // До начала партии показываем подсказку о кнопке запуска.
         if (game.state == Snake.State.WAITING) status.setText("Ожидание. Нажмите Начать");
+        // На паузе показываем состояние и сохранённый счёт.
         else if (game.state == Snake.State.PAUSED) status.setText("Пауза. " + "Очки: " + game.score);
+        // После завершения показываем причину и итоговые очки.
         else if (game.state == Snake.State.FINISHED) status.setText(game.reason + ". Очки: " + game.score);
+        // Во время игры показываем текущее число очков.
         else status.setText("Очки: " + game.score);
+    // Конец метода draw.
     }
-
+    // Показываем Java, что следующий метод переопределяет метод базового класса Application.
     @Override
+
+    // JavaFX вызывает start и передаёт окно Stage; здесь создаём интерфейс.
     public void start(Stage stage) {
+        // Перед созданием игрового окна пробуем загрузить звуковой ресурс.
         loadSound();
+        // Создаём видимую подсказку с правилами управления и условием окончания игры.
         Label rules = new Label("Стрелки — движение. Еда даёт 10 очков. Стена и собственное тело завершают игру. Заполните поле для победы.");
+        // Разрешаем переносить длинный текст правил на несколько строк.
         rules.setWrapText(true);
+        // Ограничиваем ширину правил шириной поля змейки.
         rules.setMaxWidth(400);
+        // Оставляем место под сообщения, чтобы окно не прыгало при появлении длинной ошибки.
         message.setMinHeight(60);
-        status.setWrapText(true);status.setMaxWidth(400);
-        message.setWrapText(true);message.setMaxWidth(400);
+        // Разрешаем перенос строки состояния на новую строку.
+        status.setWrapText(true);
+        // Ограничиваем ширину строки состояния шириной поля змейки.
+        status.setMaxWidth(400);
+        // Разрешаем переносить длинные сообщения об ошибках.
+        message.setWrapText(true);
+        // Ограничиваем ширину сообщения шириной поля змейки.
+        message.setMaxWidth(400);
+        // Создаём кнопку первоначального запуска игры.
         Button start = new Button("Начать");
+        // Создаём кнопку сброса и запуска новой партии.
         Button again = new Button("Новая игра");
+        // Создаём кнопку закрытия приложения.
         Button exit = new Button("Выход");
-        pause = new Button("Пауза");pause.setDisable(true);
+        // Создаём кнопку переключения между паузой и продолжением.
+        pause = new Button("Пауза");
+        // На экране ожидания или после окончания кнопка паузы недоступна.
+        pause.setDisable(true);
+        // Таймер каждые 120 мс вызывает update, то есть змейка двигается на одну клетку за тик.
         timer = new Timeline(new KeyFrame(Duration.millis(120), event -> update()));
+        // Разрешаем таймеру повторяться, пока его явно не остановят или не поставят на паузу.
         timer.setCycleCount(Timeline.INDEFINITE);
-        start.setOnAction(event -> { if (game.state == Snake.State.WAITING) newGame(); });
+        // Назначаем действие кнопки «Начать»; лямбда event -> выполнится позже при нажатии.
+        start.setOnAction(event -> {
+            // Первый запуск разрешён из ожидания; для перезапуска служит отдельная кнопка.
+            if (game.state == Snake.State.WAITING) newGame();
+        // Конец действия, переданного в обработчик.
+        });
+        // При нажатии «Новая игра» запускаем полный сброс текущей партии.
         again.setOnAction(event -> newGame());
+        // Кнопка «Выход» закрывает текущее окно.
         exit.setOnAction(event -> stage.close());
+        // Назначаем обработчик кнопки паузы и продолжения.
         pause.setOnAction(event -> {
+            // Переключаем состояние модели между активной игрой и паузой.
             game.pause();
-            if (game.state == Snake.State.PAUSED) { timer.pause(); pause.setText("Продолжить"); }
-            else if (game.state == Snake.State.RUNNING) { timer.play(); pause.setText("Пауза"); }
-            draw();canvas.requestFocus();
-        });
-        for (Button button : new Button[]{start,again,pause,exit}) button.setFocusTraversable(false);
-        VBox root = new VBox(10, rules, canvas, status, new HBox(8,start,pause,again,exit), message);
-        root.setPadding(new Insets(16));
-        Scene scene = new Scene(root);
-        scene.setOnKeyPressed(event -> {
-            switch (event.getCode()) {
-                case UP: game.turn(0,-1); break;
-                case DOWN: game.turn(0,1); break;
-                case LEFT: game.turn(-1,0); break;
-                case RIGHT: game.turn(1,0); break;
-                default: return;
+            // После переключения модель оказалась на паузе — нужно приостановить и таймер.
+            if (game.state == Snake.State.PAUSED) {
+                // Приостанавливаем существующий таймер с сохранением его позиции.
+                timer.pause();
+                // Теперь эта же кнопка предлагает продолжить игру.
+                pause.setText("Продолжить");
+            // Конец этой условной ветви.
             }
-            event.consume();
+            // Если модель вернулась к игре, продолжаем существующий таймер.
+            else if (game.state == Snake.State.RUNNING) {
+                // Продолжаем работу таймера после паузы.
+                timer.play();
+                // У активной игры кнопка должна предлагать переход на паузу.
+                pause.setText("Пауза");
+            // Конец этой условной ветви.
+            }
+            // Перерисовываем поле и подписи по текущему состоянию модели.
+            draw();
+            // Возвращаем фокус игровому полю, чтобы управление с клавиатуры работало после кнопок.
+            canvas.requestFocus();
+        // Конец действия, переданного в обработчик.
         });
-        stage.setScene(scene);stage.setTitle("Змейка — ДЗ2");stage.setResizable(false);
+        // Не даём кнопкам перехватывать фокус клавиатуры при обычном обходе элементов интерфейса.
+        for (Button button : new Button[]{start,again,pause,exit}) button.setFocusTraversable(false);
+        // Собираем окно столбцом с интервалом 10; кнопки внутри HBox располагаются в строку с интервалом 8.
+        VBox root = new VBox(10, rules, canvas, status, new HBox(8,start,pause,again,exit), message);
+        // Добавляем отступ 16 пикселей от краёв окна до его содержимого.
+        root.setPadding(new Insets(16));
+        // Помещаем собранное содержимое в сцену JavaFX — содержимое окна.
+        Scene scene = new Scene(root);
+        // Этот обработчик вызывается при нажатии клавиши.
+        scene.setOnKeyPressed(event -> {
+            // Определяем нажатую или отпущенную клавишу и выбираем соответствующее действие.
+            switch (event.getCode()) {
+                // Стрелка вверх задаёт направление (0, -1): x не меняется, y уменьшается.
+                case UP: game.turn(0,-1);
+                // Завершаем выбранную ветвь switch и не выполняем следующие варианты.
+                break;
+                // Стрелка вниз задаёт направление (0, 1): y увеличивается.
+                case DOWN: game.turn(0,1);
+                // Завершаем выбранную ветвь switch и не выполняем следующие варианты.
+                break;
+                // Стрелка влево задаёт направление (-1, 0): x уменьшается.
+                case LEFT: game.turn(-1,0);
+                // Завершаем выбранную ветвь switch и не выполняем следующие варианты.
+                break;
+                // Стрелка вправо задаёт направление (1, 0): x увеличивается.
+                case RIGHT: game.turn(1,0);
+                // Завершаем выбранную ветвь switch и не выполняем следующие варианты.
+                break;
+                // Для остальных клавиш сразу заканчиваем обработчик.
+                default: return;
+            // Конец выбора по клавише.
+            }
+            // Помечаем событие обработанным, чтобы оно не вызвало дополнительное действие интерфейса.
+            event.consume();
+        // Конец действия, переданного в обработчик.
+        });
+        // Назначаем созданную сцену текущему окну.
+        stage.setScene(scene);
+        // Задаём заголовок окна змейки.
+        stage.setTitle("Змейка — ДЗ2");
+        // Фиксируем размер окна, поскольку размеры игрового поля заданы в программе.
+        stage.setResizable(false);
+        // При закрытии окна останавливаем таймер; незавершённая партия не записывается.
         stage.setOnCloseRequest(event -> timer.stop());
-        draw();stage.show();canvas.setFocusTraversable(true);canvas.requestFocus();
+        // Перерисовываем поле и подписи по текущему состоянию модели.
+        draw();
+        // Показываем готовое окно на экране.
+        stage.show();
+        // Разрешаем игровому полю получать фокус клавиатуры.
+        canvas.setFocusTraversable(true);
+        // Возвращаем фокус игровому полю, чтобы управление с клавиатуры работало после кнопок.
+        canvas.requestFocus();
+    // Конец метода start.
+    }
+    // Показываем Java, что следующий метод переопределяет метод базового класса Application.
+    @Override
+
+    // JavaFX вызывает этот метод при завершении приложения; освобождаем таймер и звук.
+    public void stop() {
+        // Если таймер уже создан, останавливаем его при завершении приложения.
+        if (timer != null) timer.stop();
+        // Если звуковой клип существует, прекращаем его воспроизведение.
+        if (sound != null) sound.stop();
+    // Конец метода stop.
     }
 
-    @Override
-    public void stop() { if (timer != null) timer.stop(); if (sound != null) sound.stop(); }
-    public static void main(String[] args) { launch(args); }
+    // Точка входа игры; args — аргументы запуска, после вызова launch управление получит JavaFX.
+    public static void main(String[] args) {
+        // Передаём запуск JavaFX: библиотека подготовит окно и вызовет метод start(Stage).
+        launch(args);
+    // Конец метода main.
+    }
+// Конец описания класса HW32.
 }

@@ -30,6 +30,9 @@ Cmd+Shift+B на macOS, Ctrl+Shift+B на Windows.
 
 ## Код и результаты
 
+В проекте ровно пять Java-файлов с подробными русскими комментариями.
+Читать их удобно в порядке HW32 → Snake → Finish → ResultStorage → Check.
+
 src/main/java/ru/guu/HW32.java - окно, управление и отображение.
 Snake.java - модель и правила без зависимости от JavaFX.
 ResultStorage.java - добавление результатов в UTF-8.
